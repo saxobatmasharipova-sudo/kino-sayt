@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kinolar</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0b0b0f;
+      --card: #16161d;
+      --accent: #facc15;
+      --text: #ffffff;
+      --muted: #9ca3af;
+      --nav-bg: rgba(20, 20, 28, 0.92);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    html, body {
+      width: 100%;
+      overflow-x: hidden;
+      background: var(--bg);
+      color: var(--text);
+    }
+    body {
+      padding: 14px 10px 92px;
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      padding: 0 2px;
+    }
+    header h1 { font-size: 20px; font-weight: 700; letter-spacing: 0.2px; }
+    header span { font-size: 12px; color: var(--muted); }
+    .search-box { display: none; margin-bottom: 14px; }
+    .search-box.active { display: block; }
+    .search-box input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid #2b2b36;
+      background: var(--card);
+      color: var(--text);
+      font-size: 15px;
+      outline: none;
+    }
+    .search-box input:focus { border-color: var(--accent); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      width: 100%;
+    }
+    .movie-card {
+      background: transparent;
+      cursor: pointer;
+      position: relative;
+      min-width: 0;
+    }
+    .movie-card:active { transform: scale(0.96); }
+    .poster-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 2 / 3;
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--card);
+    }
+    .poster-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .fav-btn {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(0, 0, 0, 0.55);
+      color: #fff;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .fav-btn.active { color: #ef4444; }
+    .code-badge {
+      position: absolute;
+      bottom: 5px;
+      left: 5px;
+      background: rgba(0, 0, 0, 0.72);
+      color: var(--accent);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+    .title {
+      font-size: 11px;
+      font-weight: 600;
+      margin-top: 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .genre {
+      font-size: 9.5px;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .empty {
+      grid-column: 1 / -1;
+      text-align: center;
+      color: var(--muted);
+      padding: 40px 10px;
+      font-size: 14px;
+    }
+    .bottom-nav {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      background: var(--nav-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 24px;
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      padding: 8px 6px;
+      z-index: 100;
+    }
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 6px 18px;
+      border-radius: 16px;
+      cursor: pointer;
+    }
+    .nav-btn .icon { font-size: 18px; line-height: 1; }
+    .nav-btn.active {
+      color: var(--accent);
+      background: rgba(250, 204, 21, 0.12);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Kinolar</h1>
+    <span id="count">Yuklanmoqda...</span>
+  </header>
+
+  <div class="search-box" id="searchBox">
+    <input type="text" id="searchInput" placeholder="Kino nomi yoki kodi (masalan: 107)..." oninput="renderMovies()" />
+  </div>
+
+  <div class="grid" id="movieGrid"></div>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" onclick="switchTab('home', this)">
+      <span class="icon">🏠</span>
+      <span>Asosiy</span>
+    </button>
+    <button class="nav-btn" onclick="switchTab('saved', this)">
+      <span class="icon">❤️</span>
+      <span>Saqlangan</span>
+    </button>
+    <button class="nav-btn" onclick="switchTab('search', this)">
+      <span class="icon">🔍</span>
+      <span>Qidiruv</span>
+    </button>
+  </nav>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) {
+      tg.expand();
+      tg.ready();
+    }
+
+    const MOVIES = [
+      { code: "107", title: "Jonli gazab", genre: "Film • Jangari", poster: "https://via.placeholder.com/300x450/450a0a/ffffff?text=Jonli+gazab" },
+      { code: "108", title: "Morbius", genre: "Film • Qorqinchli", poster: "https://via.placeholder.com/300x450/090d16/ef4444?text=Morbius" },
+      { code: "109", title: "Jazolovchi: Songgi qotillik", genre: "Film • Triller", poster: "https://via.placeholder.com/300x450/09090b/ef4444?text=Jazolovchi" },
+      { code: "110", title: "Yuguruvchi odam (2025)", genre: "Film • Jangari", poster: "https://via.placeholder.com/300x450/1c1917/ffffff?text=Yuguruvchi+odam" },
+      { code: "111", title: "Supermenning qaytishi", genre: "Film • Fantastika", poster: "https://via.placeholder.com/300x450/172554/38bdf8?text=Supermen" },
+      { code: "115", title: "Jahannamga yol", genre: "Film • Jangari", poster: "https://via.placeholder.com/300x450/431407/ffffff?text=Jahannamga+yol" },
+      { code: "116", title: "Rembo", genre: "Film • Jangari", poster: "https://via.placeholder.com/300x450/27272a/f97316?text=Rembo" },
+      { code: "117", title: "Isyonkor Oy: Olov Farzand", genre: "Film • Fantastika", poster: "https://via.placeholder.com/300x450/1e1b4b/f97316?text=Isyonkor+Oy" },
+      { code: "118", title: "Spenser adolati", genre: "Film • Kriminal", poster: "https://via.placeholder.com/300x450/0f172a/ffffff?text=Spenser+adolati" },
+      { code: "119", title: "Oshkoralik kuni", genre: "Film • Drama", poster: "https://via.placeholder.com/300x450/1e293b/38bdf8?text=Oshkoralik+kuni" },
+      { code: "120", title: "King Kong", genre: "Film • Sarguzasht", poster: "https://via.placeholder.com/300x450/052e16/ffffff?text=King+Kong" },
+      { code: "121", title: "Orgimchak odam: Yangi kun", genre: "Film • Fantastika", poster: "https://via.placeholder.com/300x450/1e1b4b/facc15?text=Yangi+kun" },
+      { code: "122", title: "Abadiylar", genre: "Film • Fantastika", poster: "https://via.placeholder.com/300x450/1e1b4b/facc15?text=Abadiylar" },
+      { code: "123", title: "Hayoliy gozallik", genre: "Film • Melodrama", poster: "https://via.placeholder.com/300x450/31102f/ffffff?text=Hayoliy+gozallik" },
+      { code: "124", title: "Ustasi faranglar 3", genre: "Film • Triller", poster: "https://via.placeholder.com/300x450/0f172a/38bdf8?text=Ustasi+faranglar+3" },
+      { code: "126", title: "Yirtqichlar olkasi (2024)", genre: "Film • Jangari", poster: "https://via.placeholder.com/300x450/3f1d2e/ffffff?text=Yirtqichlar" },
+      { code: "128", title: "Merosxor (2026)", genre: "Film • Drama", poster: "https://via.placeholder.com/300x450/18181b/facc15?text=Merosxor" },
+      { code: "130", title: "Dedpul va Rosomaxa", genre: "Film • Fantastika", poster: "https://via.placeholder.com/300x450/450a0a/facc15?text=Dedpul+va+Rosomaxa" },
+      { code: "131", title: "Bolinish (2026)", genre: "Film • Triller", poster: "https://via.placeholder.com/300x450/111827/38bdf8?text=Bolinish" },
+      { code: "132", title: "Orgimchak xonim", genre: "Film • Fantastika", poster: "https://via.placeholder.com/300x450/31102f/ffffff?text=Orgimchak+xonim" },
+      { code: "133", title: "Daxshatli orol", genre: "Film • Qorqinchli", poster: "https://via.placeholder.com/300x450/111827/ef4444?text=Daxshatli+orol" },
+      { code: "134", title: "Jodugar davri", genre: "Film • Fantastika", poster: "https://via.placeholder.com/300x450/2e1065/ffffff?text=Jodugar+davri" },
+      { code: "138", title: "Mening arvoh qoshnim", genre: "Film • Komediya", poster: "https://via.placeholder.com/300x450/1e293b/facc15?text=Arvoh+qoshnim" },
+      { code: "139", title: "Ruhiy zaiflar uchun emas", genre: "Film • Qorqinchli", poster: "https://via.placeholder.com/300x450/09090b/ef4444?text=Ruhiy+zaiflar" },
+      { code: "144", title: "Samaritan", genre: "Film • Jangari", poster: "https://via.placeholder.com/300x450/1e293b/f97316?text=Samaritan" },
+      { code: "145", title: "Kunduzgi navbatchilik", genre: "Film • Komediya", poster: "https://via.placeholder.com/300x450/0c4a6e/ffffff?text=Kunduzgi+navbatchilik" },
+      { code: "146", title: "Xobbit: Kutilmagan sayohat", genre: "Film • Sarguzasht", poster: "https://via.placeholder.com/300x450/14532d/facc15?text=Xobbit" },
+      { code: "149", title: "Amir Temur", genre: "Film • Tarixiy", poster: "https://via.placeholder.com/300x450/422006/facc15?text=Amir+Temur" },
+      { code: "151", title: "Viduthalay", genre: "Film • Jangari", poster: "https://via.placeholder.com/300x450/1c1917/ffffff?text=Viduthalay" },
+      { code: "152", title: "Loy Yuz", genre: "Film • Triller", poster: "https://via.placeholder.com/300x450/27272a/ef4444?text=Loy+Yuz" },
+      { code: "153", title: "2012: Dunyoning tugashi", genre: "Film • Fantastika", poster: "https://via.placeholder.com/300x450/0c0a09/ef4444?text=2012" },
+      { code: "155", title: "Olmos ogrilari", genre: "Film • Kriminal", poster: "https://via.placeholder.com/300x450/0f172a/38bdf8?text=Olmos+ogrilari" },
+      { code: "156", title: "Praym-taym (2026)", genre: "Film • Triller", poster: "https://via.placeholder.com/300x450/1e1b4b/ffffff?text=Praym-taym" },
+      { code: "158", title: "Qasos kuni", genre: "Film • Jangari", poster: "https://via.placeholder.com/300x450/450a0a/facc15?text=Qasos+kuni" },
+      { code: "160", title: "Qotillik xotiralari", genre: "Film • Detektiv", poster: "https://via.placeholder.com/300x450/09090b/ffffff?text=Qotillik+xotiralari" },
+      { code: "162", title: "Orgimchak odam 3", genre: "Film • Jangari", poster: "https://via.placeholder.com/300x450/172554/ef4444?text=Orgimchak+odam+3" },
+      { code: "165", title: "Orgimchak odam: Uyga yol yoq", genre: "Film • Jangari", poster: "https://via.placeholder.com/300x450/1e3a8a/f97316?text=Uyga+yol+yoq" },
+      { code: "166", title: "Yangi Orgimchak odam 2", genre: "Film • Jangari", poster: "https://via.placeholder.com/300x450/0c4a6e/facc15?text=Yangi+Orgimchak+2" },
+      { code: "168", title: "Orgimchak odam: Uyga qaytish", genre: "Film • Jangari", poster: "https://via.placeholder.com/300x450/1e3a8a/facc15?text=Uyga+qaytish" },
+      { code: "169", title: "Yangi Orgimchak odam", genre: "Film • Jangari", poster: "
